@@ -2,8 +2,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    MONGODB_URL: str
-    DATABASE_NAME: str
+    # Archivo SQLite local; se crea solo la primera vez que arranca la API
+    DATABASE_PATH: str = "cosecha.db"
 
     JWT_SECRET_KEY: str
     JWT_ALGORITHM: str = "HS256"

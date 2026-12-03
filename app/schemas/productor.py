@@ -11,4 +11,4 @@ class ProductorCreate(BaseModel):
 
 
 class ProductorResponse(ProductorCreate):
-    id: str
+    id: int

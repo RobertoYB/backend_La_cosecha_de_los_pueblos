@@ -1,73 +1,54 @@
 from fastapi import APIRouter, HTTPException
-from bson import ObjectId
 
-from app.config.database import database
-from app.schemas.evento import EventoCreate
+from app.config import database as bd
+from app.schemas.evento import EventoCreate, EventoResponse
 
 router = APIRouter(
     prefix="/eventos",
     tags=["Eventos"]
 )
 
-coleccion = database["eventos"]
-
-
-def convertir_evento(evento):
-    return {
-        "id": str(evento["_id"]),
-        "nombre_evento": evento["nombre_evento"],
-        "nombre_host": evento["nombre_host"],
-        "fecha_inicio": evento["fecha_inicio"],
-        "ubicacion": evento["ubicacion"],
-        "url_imagen": evento.get("url_imagen"),
-        "descripcion": evento["descripcion"]
-    }
+TABLA = "eventos"
 
 
 # Consultar todos los eventos
-@router.get("/")
+@router.get("/", response_model=list[EventoResponse])
 def obtener_eventos():
-    eventos = coleccion.find()
-    return [convertir_evento(evento) for evento in eventos]
+    return bd.listar(TABLA)
 
 
 # Consultar un evento por ID
-@router.get("/{evento_id}")
-def obtener_evento(evento_id: str):
-    if not ObjectId.is_valid(evento_id):
-        raise HTTPException(status_code=400, detail="ID inválido")
-
-    evento = coleccion.find_one({"_id": ObjectId(evento_id)})
+@router.get("/{evento_id}", response_model=EventoResponse)
+def obtener_evento(evento_id: int):
+    evento = bd.obtener(TABLA, evento_id)
 
     if evento is None:
         raise HTTPException(status_code=404, detail="Evento no encontrado")
 
-    return convertir_evento(evento)
+    return evento
 
 
 # Crear un evento
-@router.post("/")
+@router.post("/", response_model=EventoResponse, status_code=201)
 def crear_evento(evento: EventoCreate):
-    resultado = coleccion.insert_one(evento.model_dump())
+    return bd.insertar(TABLA, evento.model_dump())
 
-    nuevo_evento = coleccion.find_one({
-        "_id": resultado.inserted_id
-    })
 
-    return convertir_evento(nuevo_evento)
+# Actualizar un evento por ID
+@router.put("/{evento_id}", response_model=EventoResponse)
+def actualizar_evento(evento_id: int, evento: EventoCreate):
+    actualizado = bd.actualizar(TABLA, evento_id, evento.model_dump())
+
+    if actualizado is None:
+        raise HTTPException(status_code=404, detail="Evento no encontrado")
+
+    return actualizado
 
 
 # Eliminar un evento
 @router.delete("/{evento_id}")
-def eliminar_evento(evento_id: str):
-    if not ObjectId.is_valid(evento_id):
-        raise HTTPException(status_code=400, detail="ID inválido")
-
-    resultado = coleccion.delete_one({
-        "_id": ObjectId(evento_id)
-    })
-
-    if resultado.deleted_count == 0:
+def eliminar_evento(evento_id: int):
+    if not bd.eliminar(TABLA, evento_id):
         raise HTTPException(status_code=404, detail="Evento no encontrado")
 
     return {"mensaje": "Evento eliminado correctamente"}

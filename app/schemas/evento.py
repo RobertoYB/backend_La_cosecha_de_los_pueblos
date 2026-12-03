@@ -12,4 +12,4 @@ class EventoCreate(BaseModel):
 
 
 class EventoResponse(EventoCreate):
-    id: str
+    id: int

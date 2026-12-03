@@ -1,73 +1,49 @@
 from fastapi import APIRouter, HTTPException
-from bson import ObjectId
 
-from app.config.database import database
-from app.schemas.publicacion import PublicacionCreate
+from app.config import database as bd
+from app.schemas.publicacion import PublicacionCreate, PublicacionResponse
 
 router = APIRouter(
     prefix="/publicaciones",
     tags=["Publicaciones"]
 )
 
-coleccion = database["publicaciones"]
+TABLA = "publicaciones"
 
 
-def convertir_publicacion(publicacion):
-    return {
-        "id": str(publicacion["_id"]),
-        "nombre_post": publicacion["nombre_post"],
-        "nombre_del_usuario": publicacion["nombre_del_usuario"],
-        "fecha": publicacion["fecha"],
-        "url_imagen": publicacion.get("url_imagen"),
-        "descripcion": publicacion["descripcion"]
-    }
-
-
-@router.get("/")
+@router.get("/", response_model=list[PublicacionResponse])
 def obtener_publicaciones():
-    publicaciones = coleccion.find()
-    return [
-        convertir_publicacion(publicacion)
-        for publicacion in publicaciones
-    ]
+    return bd.listar(TABLA)
 
 
-@router.get("/{publicacion_id}")
-def obtener_publicacion(publicacion_id: str):
-    if not ObjectId.is_valid(publicacion_id):
-        raise HTTPException(status_code=400, detail="ID inválido")
-
-    publicacion = coleccion.find_one({
-        "_id": ObjectId(publicacion_id)
-    })
+@router.get("/{publicacion_id}", response_model=PublicacionResponse)
+def obtener_publicacion(publicacion_id: int):
+    publicacion = bd.obtener(TABLA, publicacion_id)
 
     if publicacion is None:
         raise HTTPException(status_code=404, detail="Publicación no encontrada")
 
-    return convertir_publicacion(publicacion)
+    return publicacion
 
 
-@router.post("/")
+@router.post("/", response_model=PublicacionResponse, status_code=201)
 def crear_publicacion(publicacion: PublicacionCreate):
-    resultado = coleccion.insert_one(publicacion.model_dump())
+    return bd.insertar(TABLA, publicacion.model_dump())
 
-    nueva_publicacion = coleccion.find_one({
-        "_id": resultado.inserted_id
-    })
 
-    return convertir_publicacion(nueva_publicacion)
+@router.put("/{publicacion_id}", response_model=PublicacionResponse)
+def actualizar_publicacion(publicacion_id: int, publicacion: PublicacionCreate):
+    actualizada = bd.actualizar(TABLA, publicacion_id, publicacion.model_dump())
+
+    if actualizada is None:
+        raise HTTPException(status_code=404, detail="Publicación no encontrada")
+
+    return actualizada
 
 
 @router.delete("/{publicacion_id}")
-def eliminar_publicacion(publicacion_id: str):
-    if not ObjectId.is_valid(publicacion_id):
-        raise HTTPException(status_code=400, detail="ID inválido")
-
-    resultado = coleccion.delete_one({
-        "_id": ObjectId(publicacion_id)
-    })
-
-    if resultado.deleted_count == 0:
+def eliminar_publicacion(publicacion_id: int):
+    if not bd.eliminar(TABLA, publicacion_id):
         raise HTTPException(status_code=404, detail="Publicación no encontrada")
 
     return {"mensaje": "Publicación eliminada correctamente"}

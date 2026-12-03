@@ -11,4 +11,4 @@ class PublicacionCreate(BaseModel):
 
 
 class PublicacionResponse(PublicacionCreate):
-    id: str
+    id: int
